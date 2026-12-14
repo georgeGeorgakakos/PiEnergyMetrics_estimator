@@ -13,6 +13,9 @@ Native measurement where the board supports it, a transparent model where it doe
 ![Tests](https://img.shields.io/badge/tests-run%20without%20a%20Pi-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
+[Context & goals](#-context--motivation) ·
+[Requirements](#requirements) ·
+[What this is](#-what-this-is) ·
 [Which board gives what](#-which-board-gives-what) ·
 [Quick start](#-quick-start) ·
 [How the numbers are calculated](#-how-the-numbers-are-calculated) ·
@@ -23,6 +26,109 @@ Native measurement where the board supports it, a transparent model where it doe
 [Author & license](#-author--affiliation)
 
 </div>
+
+---
+
+## 🌍 Context & motivation
+
+Modern applications no longer run in one place. In the **cloud–edge continuum**, the same workload can be
+placed on a cloud VM, an on-premises server or a small device at the edge, such as a **Raspberry Pi** next to a
+sensor, a machine or a building. Deciding *where* to run it is the job of the orchestrator, and **energy** is
+becoming one of the criteria it has to weigh alongside latency, capacity and cost.
+
+This repository was developed as part of research on the **Horizon Europe Swarmchestrate project**
+(grant 101135012), which studies decentralised orchestration of applications as *swarms* of cooperating
+resources across that continuum. In that setting:
+
+- **Clusters are lightweight Kubernetes (K3s)**, deployed per application orchestration on cloud VMs,
+  bare-metal hosts and edge boards alike.
+- **Monitoring has to work everywhere.** The orchestration's monitoring service (EMS) collects metrics from each
+  K3s cluster through a per-cluster metrics gateway (`k3s-metrics-gateway`), and raw observations are persisted,
+  time-stamped and un-aggregated, in the knowledge base (**OptimusDB**) so later decisions can be audited.
+- **Energy is a first-class metric**, but the *source* of each number must be honest: a **measurement** from
+  the hardware, or an **estimate** from a model, never one disguised as the other.
+
+Cloud VMs and x86 servers have established ways to report power (hypervisor or RAPL interfaces).
+**Edge boards are the gap.** A Raspberry Pi has no standard power interface, most models have no current
+sensor at all, and adding smart plugs or meters to every node of a swarm does not scale.
+That gap is what this repository addresses.
+
+## 🧩 What we are trying to achieve
+
+**Give every Raspberry Pi node in a K3s cluster a power reading in watts, and every workload an energy figure
+in joules, using only what the operating system can see: no extra hardware, labelled honestly as measured or
+estimated.**
+
+```mermaid
+flowchart LR
+    subgraph EDGE["Edge node: Raspberry Pi running a K3s agent"]
+        W[Workloads / pods] --> OS[(OS signals<br/>vcgencmd · /proc/stat · sysfs)]
+        OS --> PP[pipower<br/>measured or estimated W, J]
+    end
+    PP -- "JSON / CSV / MQTT<br/>raw, time-stamped samples" --> GW[k3s-metrics-gateway<br/>per cluster]
+    GW --> EMS[EMS sidecar client]
+    EMS --> KB[(OptimusDB<br/>knowledge base)]
+    KB --> ORC{{Swarm orchestration<br/>energy-aware decisions}}
+```
+
+<sub>This repository implements the node-side part (`pipower`). Feeding its output into `k3s-metrics-gateway` is the
+intended integration path; the gateway and EMS live in their own repositories.</sub>
+
+### Requirements
+
+<details open>
+<summary><b>Functional</b></summary>
+
+| ID | Requirement | How this repo meets it |
+|---|---|---|
+| **F1** | Report node power (W) on Raspberry Pi using OS-level commands only, without external meters | `vcgencmd`, `/proc/stat`, sysfs → `pipower watch` |
+| **F2** | **Native first**: use a real measurement wherever the board has one | Pi 5 / 500 / CM5: PMIC rail currents × voltages |
+| **F3** | Where no sensor exists, provide an **estimate** through a transparent, documented model | Pi 4 / 400 / 3: P = P_idle + ΔP · u · f/f_max · (V/V_max)² |
+| **F4** | Every reading states its origin (`pmic` = measured, `model` = estimate) | `backend` field on every sample |
+| **F5** | Energy of a command or workload in joules, including the share above idle | `pipower run` → total, above-idle, attributed J |
+| **F6** | Flag readings taken outside valid conditions (under-voltage, throttling) | `get_throttled` bits → `trustworthy` / ⚠ |
+| **F7** | Emit raw, time-stamped samples with no aggregation, ready for a collector | `watch --format json/csv`, `--mqtt` |
+| **F8** | Every constant traceable to a published source | `pipower profiles`, [docs/CONSTANTS.md](docs/CONSTANTS.md) |
+
+</details>
+
+<details open>
+<summary><b>Non-functional</b></summary>
+
+| ID | Requirement | How this repo meets it |
+|---|---|---|
+| **N1** | Light enough for the edge: no runtime dependencies, negligible CPU | pure Python stdlib, ≥ 0.5 s sampling; bash/awk scripts as an alternative |
+| **N2** | Runs unprivileged on the node | needs only membership of the `video` group for `/dev/vcio` |
+| **N3** | Works on the OS images used at the edge | Raspberry Pi OS and DietPi, 32- and 64-bit |
+| **N4** | Testable without hardware, in CI | fake `vcgencmd` / `mpstat`, fixtures, GitHub Actions |
+| **N5** | Reproducible and citable for research | methodology, constants, dataset checks and scripts in the repo |
+
+</details>
+
+### Devices in scope
+
+| Device class | Power source | Status in this repo |
+|---|---|---|
+| Raspberry Pi 5, Pi 500 / 500+, CM5 | PMIC (native measurement) | ✅ measured |
+| Raspberry Pi 4, Pi 400, CM4 | model on OS signals | ✅ estimated · **reference testbed: Pi 4 on DietPi** |
+| Raspberry Pi 3 B / 3 B+ | model on OS signals | ✅ estimated |
+| Pi Zero / 1 / 2 | model, constants supplied by the user | ⚙️ supported with `--p-idle/--p-max` |
+| Cloud VMs, x86 bare metal | hypervisor / RAPL interfaces | ➖ out of scope here (handled at the gateway level) |
+
+### Running it inside a K3s cluster
+
+`pipower` reads host-level interfaces, so it belongs **on the node**, not inside an application pod.
+It can run as a systemd service on each Pi or, in a K3s cluster, as a DaemonSet that mounts `/dev/vcio`
+and the host's `/proc` and `/sys` read-only. Either way the node keeps a single power reading that the
+cluster's metrics gateway collects. The model approach also needs the **node-wide** CPU utilisation, which
+is why it reads the host's `/proc/stat` and not a container's view.
+
+### What is *not* a goal
+
+- Replacing a calibrated power meter. Pi 4 numbers are estimates; for absolute accuracy calibrate once with a meter.
+- Per-pod power attribution inside Kubernetes. `pipower run` attributes energy to a *command*; per-pod
+  attribution belongs to the cluster-level collector.
+- A Prometheus exporter or long-term storage. `pipower` produces samples; storing them is the knowledge base's job.
 
 ---
 
