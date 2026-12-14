@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pi-energy-metrics"
+version = "0.1.0"
+description = "Power and energy readings for Raspberry Pi from OS-level commands only (PMIC on Pi 5, model on Pi 4)"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+mqtt = ["paho-mqtt>=2"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+pipower = "pipower.cli:main"
+
+[tool.setuptools]
+packages = ["pipower"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Fake vcgencmd for tests. Behaviour is driven by environment variables:
+#   FAKE_BOARD      pi4 | pi5           (pi4: pmic_read_adc has no current readings)
+#   FAKE_PMIC_FILE  file printed for pmic_read_adc on pi5
+#   FAKE_CLOCK      Hz   (default 1500000000)
+#   FAKE_VOLT       V    (default 0.8500)
+#   FAKE_TEMP       °C   (default 48.2)
+#   FAKE_THROTTLED  hex  (default 0x0)
+# A fake `mpstat` lives next to this file (prints $FAKE_MPSTAT_FILE).
+case "$1 ${2:-}" in
+  "pmic_read_adc "*)
+    if [ "${FAKE_BOARD:-pi4}" = "pi5" ]; then cat "$FAKE_PMIC_FILE"; fi ;;
+  "measure_clock arm") echo "frequency(48)=${FAKE_CLOCK:-1500000000}" ;;
+  "measure_volts core") echo "volt=${FAKE_VOLT:-0.8500}V" ;;
+  "measure_temp pmic") echo "temp=${FAKE_TEMP:-48.2}'C" ;;
+  "measure_temp ") echo "temp=${FAKE_TEMP:-48.2}'C" ;;
+  "get_throttled ") echo "throttled=${FAKE_THROTTLED:-0x0}" ;;
+  *) echo "error=1 error_msg=\"Command not registered\""; exit 1 ;;
+esac

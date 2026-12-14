@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Fake mpstat for tests: prints the fixture named by FAKE_MPSTAT_FILE.
+cat "$FAKE_MPSTAT_FILE"

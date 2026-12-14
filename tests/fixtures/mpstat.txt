@@ -1,0 +1,5 @@
+Linux 6.6.51+rpt-rpi-v8 (DietPi) 	12/14/26 	_aarch64_	(4 CPU)
+
+11:51:01 AM  CPU    %usr   %nice    %sys %iowait    %irq   %soft  %steal  %guest  %gnice   %idle
+11:51:02 AM  all   23.50    0.00    1.75    0.50    0.00    0.25    0.00    0.00    0.00   74.00
+Average:     all   23.50    0.00    1.75    0.50    0.00    0.25    0.00    0.00    0.00   74.00
