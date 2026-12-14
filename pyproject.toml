@@ -3,10 +3,12 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pi-energy-metrics"
+name = "PiEnergyMetrics_estimator"
 version = "0.1.0"
 description = "Power and energy readings for Raspberry Pi from OS-level commands only (PMIC on Pi 5, model on Pi 4)"
 readme = "README.md"
+authors = [{ name = "George Georgakakos", email = "george.georgakakos@gmail.com" }]
+license = { text = "MIT" }
 requires-python = ">=3.9"
 dependencies = []
 

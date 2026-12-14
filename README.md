@@ -1,21 +1,25 @@
 <div align="center">
 
-# ⚡ pi-energy-metrics
+# ⚡ PiEnergyMetrics_estimator
 
 **Power and energy readings for Raspberry Pi edge devices — from OS-level commands only.**
 Native measurement where the board supports it, a transparent model where it does not.
+
+<sub>by <b>George Georgakakos</b> · Associate Researcher, AUEB &amp; ICCS</sub>
 
 ![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Raspberry%20Pi%20OS%20%7C%20DietPi-C51A4A?logo=raspberrypi&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/runtime%20deps-none-success)
 ![Tests](https://img.shields.io/badge/tests-run%20without%20a%20Pi-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
 
 [Which board gives what](#-which-board-gives-what) ·
 [Quick start](#-quick-start) ·
 [How the numbers are calculated](#-how-the-numbers-are-calculated) ·
 [Install](#-prerequisites--installation) ·
 [Testing](#-testing) ·
-[Implications](#%EF%B8%8F-implications--limitations)
+[Implications](#%EF%B8%8F-implications--limitations) ·
+[Author & license](#-author--affiliation)
 
 </div>
 
@@ -72,7 +76,7 @@ flowchart TD
 ## 🚀 Quick start
 
 ```bash
-git clone <this repo> pi-energy-metrics && cd pi-energy-metrics
+git clone https://github.com/georgeGeorgakakos/PiEnergyMetrics_estimator.git && cd PiEnergyMetrics_estimator
 sudo apt install pipx           # once
 pipx install .                  # installs the `pipower` command (no runtime dependencies)
 pipower info                    # what can THIS board measure?
@@ -296,7 +300,7 @@ The full derivation and error discussion is in [docs/methodology.md](docs/method
 
 ```bash
 # on the Pi
-git clone <this repo> pi-energy-metrics && cd pi-energy-metrics
+git clone https://github.com/georgeGeorgakakos/PiEnergyMetrics_estimator.git && cd PiEnergyMetrics_estimator
 sudo apt install pipx                # Bookworm blocks plain `pip install` system-wide; pipx avoids that
 pipx install .                       # add '.[mqtt]' for MQTT publishing
 sudo usermod -aG video $USER         # once, then re-login
@@ -373,7 +377,7 @@ every CLI command end-to-end, and all four shell scripts.
 ## 🗂️ Repository layout
 
 ```text
-pi-energy-metrics/
+PiEnergyMetrics_estimator/
 ├── pipower/                 # Python package (no runtime dependencies)
 │   ├── sources.py           #   vcgencmd, /proc/stat, sysfs readers; PMIC parser; throttle decoding
 │   ├── model.py             #   the power model, bundled profiles, calibration file
@@ -389,6 +393,7 @@ pi-energy-metrics/
 │   ├── openswarm.md         # how OpenSwarm collects energy metrics, and how to feed it
 │   └── hardware-options.md  # if you later add external meters
 ├── .github/workflows/tests.yml
+├── LICENSE                  # MIT
 ├── Makefile
 └── pyproject.toml
 ```
@@ -405,3 +410,19 @@ pi-energy-metrics/
 - [pidramble.com power measurements](https://pidramble.com/node/27) (Pi 3B / 3B+ figures)
 - [PowerJoular](https://joular.github.io/powerjoular/guide/supported_platforms.html) — regression-model power estimation for Raspberry Pi
 - [OpenSwarm](https://openswarm.eu) · [openswarm-eu/bifrost-openswarm-module-controller](https://github.com/openswarm-eu/bifrost-openswarm-module-controller) · [openswarm-eu/dda](https://github.com/openswarm-eu/dda)
+
+---
+
+## 👤 Author & affiliation
+
+**George Georgakakos**<br>
+Associate Researcher at the **Athens University of Economics and Business (AUEB)** and the
+**Institute of Communication and Computer Systems (ICCS)**, National Technical University of Athens.
+
+This repository is part of his research work as an associate researcher at AUEB and ICCS.
+
+---
+
+## 📄 License
+
+Released under the [MIT License](LICENSE). © 2026 George Georgakakos.
