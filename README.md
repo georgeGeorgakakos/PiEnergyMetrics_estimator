@@ -470,6 +470,19 @@ every CLI command end-to-end, and all four shell scripts.
 7. **Absolute check (optional)** — one reading with any external meter (smart plug, USB-C meter) pins down the offset.
 </details>
 
+### Evaluation harness (research use)
+
+`bench/run.py` runs a workload matrix (idle, duty-cycled CPU burners, stress-ng CPU / memory / SD I/O) and
+logs the raw signals of every sample together with every available reference: the PMIC on a Pi 5 and an
+external Shelly plug. `bench/analyze.py` then compares six model variants with leave-one-workload-out
+cross-validation and writes the tables and figures. Protocol: **[docs/EXPERIMENTS.md](docs/EXPERIMENTS.md)**.
+
+```bash
+python3 bench/run.py quick                              # 3 short workloads, checks the setup
+python3 bench/run.py matrix --meter shelly:192.168.1.50 --note "Pi 5, Active Cooler"
+python3 bench/analyze.py results/<run-dir>
+```
+
 ---
 
 ## ⚠️ Implications & limitations
@@ -506,10 +519,15 @@ PiEnergyMetrics_estimator/
 │   ├── cpu_util.sh          #   u from /proc/stat
 │   └── mpstat_util.sh       #   u from mpstat
 ├── tests/                   # pytest suite with fake vcgencmd / mpstat and fixtures
+├── bench/                   # experiment harness for the evaluation
+│   ├── run.py               #   workload matrix, frequency sweep, overhead; logs raw signals + references
+│   ├── analyze.py           #   model variants, leave-one-workload-out, tables and figures
+│   └── workloads.json       #   the workload matrix
 ├── analysis/
 │   └── enact_check.py       # reproducible plausibility check of the ENACT dataset
 ├── docs/
 │   ├── CONSTANTS.md         # where every number comes from; datasets examined and rejected
+│   ├── EXPERIMENTS.md       # evaluation protocol: research questions, hardware, runs, analysis
 │   ├── img/                 # figures used by the docs
 │   ├── methodology.md       # derivations, assumptions, error sources
 │   ├── openswarm.md         # how OpenSwarm collects energy metrics, and how to feed it

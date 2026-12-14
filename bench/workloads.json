@@ -1,0 +1,22 @@
+{
+  "_comment": "Workload matrix for the evaluation. 'cmd' is an argv list, or a builtin: 'builtin:idle', 'builtin:burn:<cores>[:<duty 0-1>]'. stress-ng workloads need `sudo apt install stress-ng`.",
+  "durations_s": { "baseline": 20, "load": 60, "cooldown": 30 },
+  "repeats": 3,
+  "workloads": [
+    { "name": "idle",        "cmd": "builtin:idle" },
+    { "name": "burn1-25",    "cmd": "builtin:burn:1:0.25" },
+    { "name": "burn1-50",    "cmd": "builtin:burn:1:0.5" },
+    { "name": "burn1",       "cmd": "builtin:burn:1" },
+    { "name": "burn2",       "cmd": "builtin:burn:2" },
+    { "name": "burn4-50",    "cmd": "builtin:burn:4:0.5" },
+    { "name": "burn4",       "cmd": "builtin:burn:4" },
+    { "name": "cpu1",        "cmd": ["stress-ng", "--cpu", "1", "--cpu-method", "matrixprod"] },
+    { "name": "cpu2",        "cmd": ["stress-ng", "--cpu", "2", "--cpu-method", "matrixprod"] },
+    { "name": "cpu3",        "cmd": ["stress-ng", "--cpu", "3", "--cpu-method", "matrixprod"] },
+    { "name": "cpu4",        "cmd": ["stress-ng", "--cpu", "4", "--cpu-method", "matrixprod"] },
+    { "name": "cpu4-fft",    "cmd": ["stress-ng", "--cpu", "4", "--cpu-method", "fft"] },
+    { "name": "mem",         "cmd": ["stress-ng", "--vm", "2", "--vm-bytes", "25%"] },
+    { "name": "io-sd",       "cmd": ["stress-ng", "--hdd", "1", "--hdd-bytes", "256M"] },
+    { "name": "mixed",       "cmd": ["stress-ng", "--cpu", "2", "--vm", "1", "--vm-bytes", "10%"] }
+  ]
+}

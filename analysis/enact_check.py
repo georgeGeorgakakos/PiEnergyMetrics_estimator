@@ -81,6 +81,7 @@ def plot(df):
     fig.tight_layout(rect=(0, 0.03, 1, 1))
     FIG.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(FIG)
+    fig.savefig(FIG.with_suffix(".pdf"))
     return FIG
 
 
