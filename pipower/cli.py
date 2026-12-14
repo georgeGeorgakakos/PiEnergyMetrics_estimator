@@ -5,6 +5,9 @@
   pipower run [--repeat N] -- CMD ...  energy of a command (J), above-idle and attributed
   pipower calibrate [--seconds 20]     measure V_max (all boards) and P_idle/P_max (Pi 5 family)
   pipower compare [--count 30]         Pi 5 family only: model estimate vs PMIC measurement
+  pipower profiles                     published power profiles and their sources
+
+Why the profile numbers are what they are: docs/CONSTANTS.md
 """
 from __future__ import annotations
 
@@ -92,7 +95,7 @@ def choose_backend(requested: str, profile: M.Profile) -> str:
 
 
 def make_sampler(args) -> Sampler:
-    profile = M.resolve_profile(S.board_model(), args.p_idle, args.p_max, args.v_max)
+    profile = M.resolve_profile(S.board_model(), args.p_idle, args.p_max, args.v_max, args.profile)
     return Sampler(choose_backend(args.backend, profile), profile)
 
 
@@ -130,7 +133,7 @@ class MqttSink:
         try:
             import paho.mqtt.client as mqtt
         except ImportError:
-            sys.exit("pipower: --mqtt needs paho-mqtt (pip install 'pi-energy-metrics[mqtt]')")
+            sys.exit("pipower: --mqtt needs paho-mqtt (pipx install '.[mqtt]' from the repo folder)")
         host, _, port = target.partition(":")
         self.topic = f"{sensor_id}/measurement"
         self.scale = scale
@@ -148,13 +151,15 @@ class MqttSink:
 
 def cmd_info(args) -> int:
     model = S.board_model()
-    profile = M.resolve_profile(model, args.p_idle, args.p_max, args.v_max)
+    profile = M.resolve_profile(model, args.p_idle, args.p_max, args.v_max, args.profile)
     pmic = S.pmic_available()
     print(f"board          : {model}")
     print(f"PMIC current   : {'yes - native measurement' if pmic else 'no - model estimate only'}")
     if profile.p_max > 0:
         print(f"model profile  : {profile.name}  P_idle={profile.p_idle} W  P_max={profile.p_max} W  "
               f"V_max={profile.v_max or 'not calibrated'}  ({profile.source})")
+        if profile.throttled:
+            print("                 ⚠ P_max was measured while throttled: it is a lower bound")
     else:
         print("model profile  : none" + (" (not needed: PMIC measures directly; "
                                          "run `pipower calibrate` to enable `compare`)" if pmic else
@@ -337,10 +342,15 @@ def cmd_calibrate(args) -> int:
 def cmd_compare(args) -> int:
     if not S.pmic_available():
         sys.exit("pipower compare needs PMIC current sensing (Pi 5 / Pi 500 / CM5).")
-    cfg = M.load_config()
-    if cfg.get("p_max") is None:
-        sys.exit("run `pipower calibrate` first: the model needs P_idle, P_max and V_max for this board.")
-    profile = M.resolve_profile(S.board_model())
+    profile = M.resolve_profile(S.board_model(), args.p_idle, args.p_max, args.v_max, args.profile)
+    if profile.p_max <= 0:
+        sys.exit("no model constants for this board: run `pipower calibrate` or pass --profile.")
+    print(f"model: {profile.name}  P_idle={profile.p_idle} W  P_max={profile.p_max} W  "
+          f"V_max={profile.v_max or 'n/a'}  ({profile.source})")
+    if "calibration" not in profile.source:
+        print("note: published constants are whole-board at the 5 V input; the PMIC sum excludes USB "
+              "devices and conversion losses, so expect the model to read higher. "
+              "`pipower calibrate` removes that offset.")
     sampler = Sampler("pmic", profile)
     errs = []
     print(f"{'time':8}  {'PMIC W':>7}  {'model W':>7}  {'error':>7}  {'u':>5}")
@@ -361,6 +371,16 @@ def cmd_compare(args) -> int:
     return 0
 
 
+def cmd_profiles(args) -> int:
+    print(f"{'key':13} {'P_idle':>7} {'P_max':>7}  {'thr':3}  source")
+    for key, p in M.PROFILES.items():
+        print(f"{key:13} {p.p_idle:6.1f}W {p.p_max:6.1f}W  {'yes' if p.throttled else '-':3}  {p.source}")
+    detected = M.detect_profile_key(S.board_model())
+    print(f"\nthis board: {S.board_model()} -> default profile: {detected or 'none'}")
+    print("details and references: docs/CONSTANTS.md")
+    return 0
+
+
 # --------------------------------------------------------------------------- entry point
 
 def build_parser() -> argparse.ArgumentParser:
@@ -372,6 +392,9 @@ def build_parser() -> argparse.ArgumentParser:
     common.add_argument("--p-idle", type=float, help="override idle power (W)")
     common.add_argument("--p-max", type=float, help="override full-load power (W)")
     common.add_argument("--v-max", type=float, help="override full-load core voltage (V)")
+    common.add_argument("--profile", choices=list(M.PROFILES),
+                        help="use a named published profile instead of the auto-detected one "
+                             "(see `pipower profiles`)")
     common.add_argument("-i", "--interval", type=float, default=1.0, help="seconds per sample")
     sub = p.add_subparsers(dest="command", required=True)
 
@@ -397,6 +420,8 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--seconds", type=float, default=20.0, help="full-load duration")
     c.add_argument("--idle", type=float, default=5.0, help="idle measurement duration")
     c.set_defaults(fn=cmd_calibrate)
+
+    sub.add_parser("profiles", help="published power profiles and sources").set_defaults(fn=cmd_profiles)
 
     k = sub.add_parser("compare", parents=[common], help="Pi 5 family: model vs PMIC")
     k.add_argument("-n", "--count", type=int, default=0)

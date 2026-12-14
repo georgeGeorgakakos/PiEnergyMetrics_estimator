@@ -23,24 +23,52 @@ class Profile:
     p_max: float            # W, all cores at 100 %
     source: str
     v_max: float | None = None  # V; None -> voltage term disabled
+    throttled: bool = False     # True if P_max was measured while the board throttled (lower bound)
+    url: str = ""
     extra: dict = field(default_factory=dict)
 
 
-# Published idle / full-CPU-load figures for the whole board, measured at the 5 V input.
+_RPI = "https://www.raspberrypi.com/news/reducing-raspberry-pis-carbon-footprint-with-the-right-low-power-modes/"
+_DRAMBLE = "https://www.pidramble.com/node/27.html"
+
+# Published whole-board idle / full-CPU-load figures, measured at the 5 V input.
+# Why these numbers (and why not others): docs/CONSTANTS.md
 PROFILES: dict[str, Profile] = {
-    "pi4": Profile("Raspberry Pi 4 Model B", 2.6, 6.2,
-                   "Raspberry Pi Ltd, low-power-modes article (idle vs stress-ng, 4 cores)"),
+    # default for Pi 4: not reported as throttled, so P_max corresponds to f = f_max
+    "pi4": Profile("Raspberry Pi 4 Model B", 2.7, 6.4,
+                   "pidramble.com (J. Geerling): USB-C meter, idle vs stress --cpu 4", url=_DRAMBLE),
+    "pi4-rpiltd": Profile("Raspberry Pi 4 Model B (Raspberry Pi Ltd)", 2.6, 6.2,
+                          "Raspberry Pi Ltd, low-power-modes article: idle vs stress-ng/sysbench, "
+                          "no cooler, THROTTLED at full load", throttled=True, url=_RPI),
     "pi400": Profile("Raspberry Pi 400", 2.6, 6.7,
-                     "Raspberry Pi Ltd, low-power-modes article (idle vs stress-ng, 4 cores)"),
+                     "Raspberry Pi Ltd, low-power-modes article: idle vs stress-ng/sysbench, "
+                     "not throttled (built-in heatsink)", url=_RPI),
+    "pi5": Profile("Raspberry Pi 5 (Active Cooler)", 3.1, 10.1,
+                   "Raspberry Pi Ltd, low-power-modes article: idle vs stress-ng/sysbench, "
+                   "Active Cooler, full speed", url=_RPI),
+    "pi5-nocooler": Profile("Raspberry Pi 5 (no cooler)", 3.0, 6.8,
+                            "Raspberry Pi Ltd, low-power-modes article: no cooler, THROTTLED at full load",
+                            throttled=True, url=_RPI),
+    "pi500": Profile("Raspberry Pi 500", 2.9, 8.8,
+                     "Raspberry Pi Ltd, low-power-modes article: not throttled", url=_RPI),
+    "pi500plus": Profile("Raspberry Pi 500+", 2.9, 8.6,
+                         "Raspberry Pi Ltd, low-power-modes article: not throttled", url=_RPI),
     "pi3b+": Profile("Raspberry Pi 3 Model B+", 1.9, 5.1,
-                     "pidramble.com power table (idle vs stress --cpu 4)"),
+                     "pidramble.com (J. Geerling): USB meter, idle vs stress --cpu 4", url=_DRAMBLE),
     "pi3b": Profile("Raspberry Pi 3 Model B", 1.4, 3.7,
-                    "pidramble.com power table (idle vs stress --cpu 4)"),
+                    "pidramble.com (J. Geerling): USB meter, idle vs stress --cpu 4", url=_DRAMBLE),
 }
 
 
 def detect_profile_key(model: str) -> str | None:
     m = model.lower()
+    # order matters: "raspberry pi 500" contains "raspberry pi 5", "400" contains "4"
+    if "raspberry pi 500+" in m or "raspberry pi 500 plus" in m:
+        return "pi500plus"
+    if "raspberry pi 500" in m:
+        return "pi500"
+    if "raspberry pi 5" in m or "compute module 5" in m:
+        return "pi5"
     if "raspberry pi 400" in m:
         return "pi400"
     if "raspberry pi 4" in m or "compute module 4" in m:
@@ -81,9 +109,10 @@ def save_config(cfg: dict) -> str:
 
 
 def resolve_profile(model: str, p_idle: float | None = None, p_max: float | None = None,
-                    v_max: float | None = None) -> Profile:
-    """Published profile, overridden by calibration file, overridden by CLI flags."""
-    key = detect_profile_key(model)
+                    v_max: float | None = None, profile_key: str | None = None) -> Profile:
+    """Published profile (auto-detected or --profile), overridden by calibration file,
+    overridden by CLI flags."""
+    key = profile_key or detect_profile_key(model)
     base = PROFILES.get(key) if key else None
     prof = Profile(**asdict(base)) if base else Profile(model or "unknown board", 0.0, 0.0,
                                                         "no published profile")

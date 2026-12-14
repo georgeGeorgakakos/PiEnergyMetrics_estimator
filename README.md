@@ -19,6 +19,7 @@ Native measurement where the board supports it, a transparent model where it doe
 [Install](#-prerequisites--installation) ·
 [Testing](#-testing) ·
 [Implications](#%EF%B8%8F-implications--limitations) ·
+[📐 Where the numbers come from](docs/CONSTANTS.md) ·
 [Author & license](#-author--affiliation)
 
 </div>
@@ -184,21 +185,32 @@ $$
 | $f_{\text{max}}$ | maximum ARM clock | `/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq` | read from sysfs (1.5 GHz, or 1.8 GHz on newer boards) |
 | $V$ | core voltage | `vcgencmd measure_volts core` | measured |
 | $V_{\text{max}}$ | core voltage at full load | `pipower calibrate` (once) | board-specific |
-| $P_{\text{idle}}$ | whole-board idle power | published measurement | **2.6 W** |
-| $P_{\text{max}}$ | whole-board power, 4 cores at 100 % (stress-ng) | published measurement | **6.2 W** |
+| $P_{\text{idle}}$ | whole-board idle power | published measurement | **2.7 W** |
+| $P_{\text{max}}$ | whole-board power, 4 cores at 100 % at full clock | published measurement | **6.4 W** |
 
-Sanity checks built into the tests: $u=0 \Rightarrow P = 2.6$ W, $u=f/f_{max}=V/V_{max}=1 \Rightarrow P = 6.2$ W,
-one core flat out on a quad-core ($u=0.25$) $\Rightarrow 3.5$ W.
+Sanity checks built into the tests: $u=0 \Rightarrow P = 2.7$ W, $u=f/f_{max}=V/V_{max}=1 \Rightarrow P = 6.4$ W,
+one core flat out on a quad-core ($u=0.25$) $\Rightarrow 3.6$ W.
+
+> [!NOTE]
+> **Why 2.7 W and 6.4 W, and not Raspberry Pi Ltd's 2.6 / 6.2 W?** The 6.2 W figure was measured while the Pi 4
+> was throttling, so it is a lower bound. Every constant, its source, the cross-check between sources, and the
+> public datasets that were examined and rejected are documented in **[docs/CONSTANTS.md](docs/CONSTANTS.md)**.
 
 <details>
 <summary>Bundled profiles</summary>
 
-| Profile | P_idle | P_max | Source |
-|---|---|---|---|
-| Pi 4 Model B / CM4 | 2.6 W | 6.2 W | Raspberry Pi Ltd, *low-power modes* article (idle vs stress-ng on 4 cores) |
-| Pi 400 | 2.6 W | 6.7 W | same |
-| Pi 3 Model B+ | 1.9 W | 5.1 W | pidramble.com (idle vs `stress --cpu 4`) |
-| Pi 3 Model B | 1.4 W | 3.7 W | same |
+| `--profile` | P_idle | P_max | Source | Note |
+|---|---|---|---|---|
+| `pi4` *(default Pi 4 / CM4)* | 2.7 W | 6.4 W | pidramble.com (idle vs `stress --cpu 4`) | not reported as throttled |
+| `pi4-rpiltd` | 2.6 W | 6.2 W | Raspberry Pi Ltd, *low-power modes* article | ⚠ throttled → lower bound |
+| `pi400` | 2.6 W | 6.7 W | Raspberry Pi Ltd | full speed |
+| `pi5` | 3.1 W | 10.1 W | Raspberry Pi Ltd (Active Cooler) | full speed; used by `compare` |
+| `pi5-nocooler` | 3.0 W | 6.8 W | Raspberry Pi Ltd | ⚠ throttled |
+| `pi500` / `pi500plus` | 2.9 W | 8.8 / 8.6 W | Raspberry Pi Ltd | full speed |
+| `pi3b+` | 1.9 W | 5.1 W | pidramble.com | |
+| `pi3b` | 1.4 W | 3.7 W | pidramble.com | |
+
+`pipower profiles` prints this table on the device. Full justification: [docs/CONSTANTS.md](docs/CONSTANTS.md).
 
 Override order: published profile → `~/.config/pipower/config.json` → command-line flags.
 </details>
@@ -342,9 +354,9 @@ every CLI command end-to-end, and all four shell scripts.
 
 1. **Capability** — `pipower info`. Confirms board, backend (pmic / model) and that `vcgencmd` works.
 2. **Idle** — leave the Pi idle, `pipower watch -n 30`.
-   Pi 4 should sit near 2.6 W by construction; on a Pi 5 note your board's real idle value.
+   Pi 4 should sit near 2.7 W by construction; on a Pi 5 note your board's real idle value.
 3. **Full load** — terminal 1: `stress-ng --cpu 4 --timeout 60`; terminal 2: `pipower watch`.
-   Pi 4 → close to 6.2 W. Check that no ⚠ throttling flag appears; if it does, add cooling and repeat.
+   Pi 4 → close to 6.4 W. Check that no ⚠ throttling flag appears; if it does, add cooling and repeat.
 4. **Linearity** — repeat step 3 with `--cpu 1`, `2`, `3`. On a Pi 5 this shows how well a linear-in-$u$ model fits real data.
 5. **Your workload** — `pipower run --repeat 5 --json -- <your command>`. Use `--repeat` for anything shorter than ~5 s.
 6. **Model vs measurement (Pi 5 only)** — `pipower calibrate`, then `pipower compare -n 120` while running mixed workloads.
@@ -381,14 +393,18 @@ PiEnergyMetrics_estimator/
 ├── pipower/                 # Python package (no runtime dependencies)
 │   ├── sources.py           #   vcgencmd, /proc/stat, sysfs readers; PMIC parser; throttle decoding
 │   ├── model.py             #   the power model, bundled profiles, calibration file
-│   └── cli.py               #   info · watch · run · calibrate · compare
+│   └── cli.py               #   info · watch · run · calibrate · compare · profiles
 ├── scripts/                 # zero-dependency bash equivalents
 │   ├── pi5_watts.sh         #   Σ V·I from the PMIC
 │   ├── pi4_watts.sh         #   the model in bash + awk
 │   ├── cpu_util.sh          #   u from /proc/stat
 │   └── mpstat_util.sh       #   u from mpstat
 ├── tests/                   # pytest suite with fake vcgencmd / mpstat and fixtures
+├── analysis/
+│   └── enact_check.py       # reproducible plausibility check of the ENACT dataset
 ├── docs/
+│   ├── CONSTANTS.md         # where every number comes from; datasets examined and rejected
+│   ├── img/                 # figures used by the docs
 │   ├── methodology.md       # derivations, assumptions, error sources
 │   ├── openswarm.md         # how OpenSwarm collects energy metrics, and how to feed it
 │   └── hardware-options.md  # if you later add external meters
@@ -402,12 +418,14 @@ PiEnergyMetrics_estimator/
 
 ## 📚 References
 
-- Raspberry Pi Ltd — [Reducing Raspberry Pi's carbon footprint with the right low-power modes](https://www.raspberrypi.com/news/reducing-raspberry-pis-carbon-footprint-with-the-right-low-power-modes/) (Pi 4 / 400 idle and full-load figures)
+- I. Plakhotnyk, Raspberry Pi Ltd — [Reducing Raspberry Pi's carbon footprint with the right low-power modes](https://www.raspberrypi.com/news/reducing-raspberry-pis-carbon-footprint-with-the-right-low-power-modes/) (Pi 4, 400, 5, 500 idle and full-load figures)
 - Raspberry Pi Ltd — [Extra PMIC features on Raspberry Pi 4, 5 and CM4](https://pip-assets.raspberrypi.com/categories/685-app-notes-guides-whitepapers/documents/RP-004340-WP-2-Extra%20PMIC%20features%20on%20Raspberry%20Pi%204%20and%20Compute%20Module%204.pdf)
 - Linux kernel — [raspberrypi-pmic-hwmon driver](https://docs.kernel.org/next/hwmon/raspberrypi-pmic-hwmon.html) (Pi 5, CM5, 500, 500+)
 - Arm Learning Paths — [Read the Raspberry Pi 5 PMIC](https://learn.arm.com/learning-paths/cross-platform/rpi5-energy-per-token/read-the-pmic/)
 - [jfikar/RPi5-power](https://github.com/jfikar/RPi5-power) — summing the Pi 5 PMIC rails
-- [pidramble.com power measurements](https://pidramble.com/node/27) (Pi 3B / 3B+ figures)
+- J. Geerling — [Power Consumption Benchmarks, pidramble.com](https://www.pidramble.com/node/27.html) (Pi 4, 3B+, 3B figures)
+- I. A. Kapetanidou et al. — [ENACT telemetry dataset, Zenodo](https://zenodo.org/records/18920397) (examined, rejected — see [CONSTANTS.md](docs/CONSTANTS.md))
+- K. Habib et al. — [Fog gateway dataset (Pi 3B+), Mendeley Data](https://data.mendeley.com/datasets/8j3wnn5dcc/2) (examined, not used)
 - [PowerJoular](https://joular.github.io/powerjoular/guide/supported_platforms.html) — regression-model power estimation for Raspberry Pi
 - [OpenSwarm](https://openswarm.eu) · [openswarm-eu/bifrost-openswarm-module-controller](https://github.com/openswarm-eu/bifrost-openswarm-module-controller) · [openswarm-eu/dda](https://github.com/openswarm-eu/dda)
 

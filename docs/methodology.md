@@ -1,5 +1,7 @@
 # Methodology
 
+[⬅ Back to the main README](../README.md) · [Where the numbers come from](CONSTANTS.md)
+
 How `pipower` turns OS-level signals into watts and joules, which assumptions that rests on,
 and where the error comes from. Written so it can be cited or adapted in a methods section.
 
@@ -57,10 +59,15 @@ which are exactly the conditions under which $P_{\text{idle}}$ and $P_{\text{max
 
 | Board | $P_{\text{idle}}$ | $P_{\text{max}}$ | Measured by |
 |---|---|---|---|
-| Pi 4 Model B | 2.6 W | 6.2 W | Raspberry Pi Ltd (idle desktop vs `stress-ng`/`sysbench`, all four cores) |
-| Pi 400 | 2.6 W | 6.7 W | Raspberry Pi Ltd |
+| Pi 4 Model B (default) | 2.7 W | 6.4 W | pidramble.com (`stress --cpu 4`, USB-C meter) |
+| Pi 4 Model B (`pi4-rpiltd`) | 2.6 W | 6.2 W | Raspberry Pi Ltd; full load throttled → lower bound |
+| Pi 400 | 2.6 W | 6.7 W | Raspberry Pi Ltd (`stress-ng`/`sysbench`, all four cores) |
+| Pi 5 / 500 / 500+ | 3.1 / 2.9 / 2.9 W | 10.1 / 8.8 / 8.6 W | Raspberry Pi Ltd |
 | Pi 3 Model B+ | 1.9 W | 5.1 W | pidramble.com (`stress --cpu 4`) |
 | Pi 3 Model B | 1.4 W | 3.7 W | pidramble.com |
+
+Why these and not others, the cross-check between the two Pi 4 sources, and the public datasets that were
+examined and rejected: [CONSTANTS.md](CONSTANTS.md).
 
 $f_{\max}$ is read from sysfs. $V_{\max}$ is board-specific (DVFS tables differ per chip) and is measured by
 `pipower calibrate`, which loads every core for a fixed time and records the highest core voltage seen with $u > 0.9$.

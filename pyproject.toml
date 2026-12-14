@@ -15,6 +15,7 @@ dependencies = []
 [project.optional-dependencies]
 mqtt = ["paho-mqtt>=2"]
 dev = ["pytest>=7"]
+analysis = ["pandas", "numpy", "matplotlib"]
 
 [project.scripts]
 pipower = "pipower.cli:main"

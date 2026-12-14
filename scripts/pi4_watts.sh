@@ -7,11 +7,12 @@
 # f_max from sysfs. Set V_MAX to the core voltage you read under full load
 # (`pipower calibrate` does this); leave it empty to disable the voltage term.
 #
-# Usage: ./pi4_watts.sh                 P_IDLE=2.6 P_MAX=6.2 by default (Pi 4 published values)
-#        V_MAX=0.9 P_MAX=6.7 ./pi4_watts.sh
+# Usage: ./pi4_watts.sh                 P_IDLE=2.7 P_MAX=6.4 by default (Pi 4, pidramble.com - see docs/CONSTANTS.md)
+#        V_MAX=0.9 ./pi4_watts.sh
+#        P_IDLE=2.6 P_MAX=6.2 ./pi4_watts.sh   (Raspberry Pi Ltd values; P_MAX throttled = lower bound)
 set -euo pipefail
-P_IDLE=${P_IDLE:-2.6}
-P_MAX=${P_MAX:-6.2}
+P_IDLE=${P_IDLE:-2.7}
+P_MAX=${P_MAX:-6.4}
 V_MAX=${V_MAX:-}
 PROC_STAT=${PIPOWER_PROC_STAT:-/proc/stat}
 CPUFREQ_DIR=${PIPOWER_CPUFREQ_DIR:-/sys/devices/system/cpu/cpu0/cpufreq}
